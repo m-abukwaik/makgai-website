@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAKGAI</title>
+<meta name="description" content="MAKGAI is doing its homework. Soon.">
+<meta name="theme-color" content="#05070f">
+<style>
+  /* The page is dark until MAKGAI "wakes up". To wake it up later, change these colors. */
+  :root {
+    --sky-top: #05070f;
+    --sky-bottom: #0d1530;
+    --star: 255, 255, 255;
+    --text: #e8ecff;
+    --muted: #8f9acb;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: radial-gradient(ellipse at 50% 120%, var(--sky-bottom), var(--sky-top) 70%);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    overflow: hidden;
+  }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  main {
+    position: relative; z-index: 1; height: 100%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px; pointer-events: none;
+  }
+  h1 {
+    margin: 0; font-size: clamp(44px, 12vw, 120px); letter-spacing: 0.12em;
+    font-weight: 800; padding-left: 0.12em;
+    text-shadow: 0 0 24px rgba(120, 150, 255, 0.55);
+  }
+  p {
+    margin: 20px 0 0; font-size: clamp(22px, 5.2vw, 40px); color: var(--muted);
+  }
+  .soon {
+    margin-top: 28px; font-family: Consolas, "Courier New", ui-monospace, monospace;
+    font-size: clamp(18px, 4vw, 30px); font-weight: 700; letter-spacing: 0.35em;
+    color: #7dd3fc; text-shadow: 0 0 14px rgba(125, 211, 252, 0.7);
+    border: 1px solid rgba(125, 211, 252, 0.35); border-radius: 6px;
+    background: rgba(125, 211, 252, 0.06); padding: 10px 18px 10px 24px; min-width: 6.6em;
+  }
+  .soon i { font-style: normal; animation: blink 1s steps(2, start) infinite; }
+  @keyframes blink { to { visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { .soon i { animation: none; } }
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+  <h1>MAKGAI</h1>
+  <p>MAKGAI is doing its homework</p>
+  <div class="soon" id="soon" aria-label="Soon">&gt; SOON<i>_</i></div>
+</main>
+<script>
+(function () {
+  var canvas = document.getElementById("sky");
+  var ctx = canvas.getContext("2d");
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var stars = [], rings = [], width = 0, height = 0, ratio = 1;
+  var pointer = { x: -9999, y: -9999, last: null, moved: 0 };
+
+  function resize() {
+    ratio = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth; height = window.innerHeight;
+    canvas.width = width * ratio; canvas.height = height * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    var count = Math.round(Math.min(260, Math.max(90, (width * height) / 7000)));
+    stars = [];
+    for (var i = 0; i < count; i++) {
+      var x = Math.random() * width, y = Math.random() * height;
+      stars.push({
+        bx: x, by: y, x: x, y: y, vx: 0, vy: 0,
+        r: 0.5 + Math.random() * 1.6, tw: Math.random() * 6.28, speed: 0.6 + Math.random() * 1.4
+      });
+    }
+  }
+
+  function move(x, y) {
+    pointer.x = x; pointer.y = y;
+    if (pointer.last) {
+      pointer.moved += Math.hypot(x - pointer.last.x, y - pointer.last.y);
+      if (pointer.moved > 38) {              // every 38 px of movement sends out a wave
+        rings.push({ x: x, y: y, r: 0, life: 1 });
+        if (rings.length > 8) rings.shift();
+        pointer.moved = 0;
+      }
+    }
+    pointer.last = { x: x, y: y };
+  }
+  window.addEventListener("pointermove", function (e) { move(e.clientX, e.clientY); });
+  window.addEventListener("pointerdown", function (e) {
+    rings.push({ x: e.clientX, y: e.clientY, r: 0, life: 1.4 });
+    move(e.clientX, e.clientY);
+  });
+  window.addEventListener("pointerleave", function () { pointer.x = pointer.y = -9999; pointer.last = null; });
+  window.addEventListener("resize", resize);
+
+  var color = getComputedStyle(document.documentElement).getPropertyValue("--star").trim() || "255,255,255";
+  var time = 0;
+
+  function frame() {
+    time += 0.016;
+    ctx.clearRect(0, 0, width, height);
+    for (var k = rings.length - 1; k >= 0; k--) {
+      rings[k].r += 5; rings[k].life -= 0.012;
+      if (rings[k].life <= 0) rings.splice(k, 1);
+    }
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      if (!still) {
+        // 1) the mouse pushes stars away, like a hand moving through water
+        var dx = s.x - pointer.x, dy = s.y - pointer.y, d = Math.hypot(dx, dy);
+        if (d < 150 && d > 0.1) {
+          var push = (1 - d / 150) * 1.1;
+          s.vx += (dx / d) * push; s.vy += (dy / d) * push;
+        }
+        // 2) every wave ring lifts the stars it passes over
+        for (var j = 0; j < rings.length; j++) {
+          var ring = rings[j], rd = Math.hypot(s.x - ring.x, s.y - ring.y), gap = Math.abs(rd - ring.r);
+          if (gap < 40 && rd > 0.1) {
+            var power = (1 - gap / 40) * 0.9 * Math.min(ring.life, 1);
+            s.vx += ((s.x - ring.x) / rd) * power; s.vy += ((s.y - ring.y) / rd) * power;
+          }
+        }
+        // 3) a spring pulls each star back home, so the wave settles slowly
+        s.vx += (s.bx - s.x) * 0.02; s.vy += (s.by - s.y) * 0.02;
+        s.vx *= 0.9; s.vy *= 0.9;
+        s.x += s.vx; s.y += s.vy;
+      }
+      var glow = 0.55 + 0.45 * Math.sin(time * s.speed + s.tw);
+      var stretch = Math.min(Math.hypot(s.vx, s.vy) * 0.25, 2);
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(" + color + "," + (0.35 + 0.65 * glow).toFixed(2) + ")";
+      ctx.arc(s.x, s.y, s.r + stretch * 0.4, 0, 6.2832);
+      ctx.fill();
+    }
+    if (!still) drawBursts(0.016);
+    requestAnimationFrame(frame);
+  }
+
+  // ---- SOON: scrambles like encrypted text, then decrypts ----
+  var soon = document.getElementById("soon");
+  var glyphs = "01<>/{}[]#$%&*?=+;:";
+  var target = "SOON";
+  function randomGlyph() { return glyphs.charAt(Math.floor(Math.random() * glyphs.length)); }
+  function showSoon(text) { soon.innerHTML = "&gt; " + text.replace(/</g, "&lt;").replace(/>/g, "&gt;") + "<i>_</i>"; }
+  function decrypt() {
+    var step = 0;
+    var timer = setInterval(function () {
+      var out = "";
+      for (var i = 0; i < target.length; i++) out += i < step / 3 ? target.charAt(i) : randomGlyph();
+      showSoon(out);
+      step++;
+      if (step / 3 >= target.length) {
+        clearInterval(timer); showSoon(target);
+        setTimeout(encrypt, 3200);
+      }
+    }, 60);
+  }
+  function encrypt() {
+    var n = 0;
+    var timer = setInterval(function () {
+      var out = "";
+      for (var i = 0; i < target.length; i++) out += Math.random() < n / 8 ? randomGlyph() : target.charAt(i);
+      showSoon(out);
+      n++;
+      if (n > 8) { clearInterval(timer); setTimeout(decrypt, 500); }
+    }, 60);
+  }
+  if (!still) setTimeout(encrypt, 2500);
+
+  // ---- small code bursts at random spots: a flash, then code builds up and fades ----
+  var bursts = [], nextBurst = 0.6;
+  var codeBits = ["0x7F", "AI", "01101", "if(x){", "run();", "</>", "key=", "}", "10110", "load", "0xA9", "=>", "git", "{ }", "0101", "sync", "#!ai"];
+  function spawnBurst() {
+    var x, y, tries = 0;
+    do {
+      x = 30 + Math.random() * (width - 120); y = 30 + Math.random() * (height - 90); tries++;
+    } while (tries < 12 && Math.abs(x - width / 2) < width * 0.32 && Math.abs(y - height / 2) < 130);
+    var lines = [], count = 2 + Math.floor(Math.random() * 3);
+    for (var i = 0; i < count; i++) {
+      var line = "", parts = 2 + Math.floor(Math.random() * 2);
+      for (var j = 0; j < parts; j++) line += codeBits[Math.floor(Math.random() * codeBits.length)] + " ";
+      lines.push(line.trim());
+    }
+    var sparks = [];
+    for (var k = 0; k < 9; k++) sparks.push({ a: Math.random() * 6.283, d: 14 + Math.random() * 22, g: randomGlyph() });
+    bursts.push({ x: x, y: y, age: 0, lines: lines, sparks: sparks });
+  }
+  function drawBursts(dt) {
+    nextBurst -= dt;
+    if (nextBurst <= 0 && bursts.length < 4) { spawnBurst(); nextBurst = 0.9 + Math.random() * 1.6; }
+    ctx.font = "11px Consolas, 'Courier New', monospace";
+    ctx.textBaseline = "top";
+    for (var i = bursts.length - 1; i >= 0; i--) {
+      var b = bursts[i]; b.age += dt;
+      if (b.age > 3.4) { bursts.splice(i, 1); continue; }
+      if (b.age < 0.45) {                       // 1) a small flash with flying code characters
+        var p = b.age / 0.45;
+        ctx.fillStyle = "rgba(125,211,252," + (0.9 * (1 - p)).toFixed(2) + ")";
+        ctx.beginPath(); ctx.arc(b.x, b.y, 2 + p * 9, 0, 6.2832); ctx.fill();
+        for (var s2 = 0; s2 < b.sparks.length; s2++) {
+          var sp = b.sparks[s2];
+          ctx.fillStyle = "rgba(125,211,252," + (0.8 * (1 - p)).toFixed(2) + ")";
+          ctx.fillText(sp.g, b.x + Math.cos(sp.a) * sp.d * p, b.y + Math.sin(sp.a) * sp.d * p);
+        }
+      }
+      if (b.age > 0.3) {                        // 2) the code builds up, letter by letter
+        var typed = Math.floor((b.age - 0.3) * 22), left = typed, fade = b.age > 2.6 ? 1 - (b.age - 2.6) / 0.8 : 1;
+        for (var l = 0; l < b.lines.length; l++) {
+          var text = b.lines[l].substring(0, Math.max(left, 0)); left -= b.lines[l].length;
+          if (b.age > 2.6 && Math.random() < 0.25) text = text.replace(/./g, function (c) { return Math.random() < 0.2 ? randomGlyph() : c; });
+          ctx.fillStyle = "rgba(125,211,252," + (0.75 * Math.max(fade, 0)).toFixed(2) + ")";
+          ctx.fillText(text, b.x - 4, b.y + 4 + l * 14);
+        }
+      }
+    }
+  }
+  resize();
+  frame();
+})();
+</script>
+</body>
+</html>
