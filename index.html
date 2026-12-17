@@ -187,31 +187,8 @@
   }
   if (!still) setTimeout(encrypt, 2500);
 
-  // ---- real visitors number (free counter service). Counts each browser once. ----
-  var visitors = null;
-  var COUNTER_KEY = "makgai_com_site_visits_k7x2q9";
-  function loadVisitors() {
-    var counted = false;
-    try { counted = localStorage.getItem("makgai_counted") === "1"; } catch (e) {}
-    var base = "https://countapi.mileshilliard.com/api/v1/";
-    function call(kind) {
-      var ctl = ("AbortController" in window) ? new AbortController() : null;
-      if (ctl) setTimeout(function () { ctl.abort(); }, 6000);
-      return fetch(base + kind + "/" + COUNTER_KEY, ctl ? { signal: ctl.signal } : {}).then(function (r) {
-        if (!r.ok) throw new Error("counter " + r.status);
-        return r.json();
-      });
-    }
-    var first = counted ? call("get").catch(function () { return call("hit"); }) : call("hit");
-    first.then(function (d) {
-      var n = parseInt(d && d.value, 10);           // only a plain number is ever shown
-      if (isFinite(n) && n >= 0) {
-        visitors = n;
-        if (!counted) { try { localStorage.setItem("makgai_counted", "1"); } catch (e) {} }
-      }
-    }).catch(function () { /* no counter, no visitors line: the page still works */ });
-  }
-  loadVisitors();
+  // ---- the "visitors" line in the code bursts is only decoration: a random number, no outside connection at all ----
+  function fakeVisitors() { return 1000 + Math.floor(Math.random() * 98999); }
 
   // ---- age of the MAKGAI idea, in days (the idea started on 20 Oct 2026) ----
   function ageDays() {
@@ -226,7 +203,7 @@
   function specialLines(kind) {
     if (kind === "name") return ['MAKGAI.author =', '"Mohammed ABUKWAIK";'];
     if (kind === "age") return ['MAKGAI.born = "2026-10-20";', "MAKGAI.age_days = " + ageDays() + ";"];
-    if (kind === "visitors" && visitors !== null) return ["visitors = " + visitors + ";", 'status = "online";'];
+    if (kind === "visitors") return ["visitors = " + fakeVisitors() + ";", 'status = "online";'];
     return null;
   }
   function spawnBurst() {
