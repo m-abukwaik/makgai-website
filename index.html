@@ -34,28 +34,41 @@
     font-weight: 800; padding-left: 0.12em;
     text-shadow: 0 0 24px rgba(120, 150, 255, 0.55);
   }
-  p {
-    margin: 20px 0 0; font-size: clamp(22px, 5.2vw, 40px); color: var(--muted);
-  }
+  /* one block, same width as MAKGAI above: an old Apple II style hex dump that travels from 1987 to 2026 and back (drawn by the script) */
+  .homework { margin: 26px 0 0; display: block; text-align: left; visibility: hidden; }
+  .homework canvas { position: static; width: auto; height: auto; display: block; }
   .soon {
-    margin-top: 28px; font-family: Consolas, "Courier New", ui-monospace, monospace;
-    font-size: clamp(18px, 4vw, 30px); font-weight: 700; letter-spacing: 0.35em;
-    color: #7dd3fc; text-shadow: 0 0 14px rgba(125, 211, 252, 0.7);
-    border: 1px solid rgba(125, 211, 252, 0.35); border-radius: 6px;
-    background: rgba(125, 211, 252, 0.06); padding: 10px 18px 10px 24px; min-width: 6.6em;
+    margin-top: 30px; font-family: Consolas, "Courier New", ui-monospace, monospace;
+    font-size: clamp(32px, 8.5vw, 72px); font-weight: 700; letter-spacing: 0.35em;
+    color: #7dd3fc; text-shadow: 0 0 18px rgba(125, 211, 252, 0.75), 0 0 42px rgba(125, 211, 252, 0.35);
+    padding: 4px 0 4px 0.35em; min-width: 6.6em;
+  }
+  .ln {
+    position: fixed; z-index: 2; bottom: 22px; left: 50%; transform: translateX(-50%);
+    width: 26px; height: 26px; color: var(--muted); opacity: 0.7;
+    transition: color 0.25s, opacity 0.25s, filter 0.25s;
+  }
+  .ln svg { width: 100%; height: 100%; display: block; fill: currentColor; }
+  .ln:hover, .ln:focus-visible {
+    color: #7dd3fc; opacity: 1; filter: drop-shadow(0 0 8px rgba(125, 211, 252, 0.8)); outline: none;
   }
   .soon i { font-style: normal; animation: blink 1s steps(2, start) infinite; }
   @keyframes blink { to { visibility: hidden; } }
   @media (prefers-reduced-motion: reduce) { .soon i { animation: none; } }
 </style>
+<noscript><style>.homework { visibility: visible; }</style></noscript>
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
 <main>
-  <h1>MAKGAI</h1>
-  <p>MAKGAI is doing its homework</p>
+  <h1 id="title">MAKGAI</h1>
+  <div class="homework" id="homework" role="img" aria-label="MAKGAI is doing its homework"><canvas id="hwcanvas" aria-hidden="true"></canvas></div>
   <div class="soon" id="soon" aria-label="Soon">&gt; SOON<i>_</i></div>
 </main>
+<a class="ln" href="https://www.linkedin.com/in/m-abukwaik/" target="_blank" rel="noopener noreferrer"
+   aria-label="LinkedIn profile of Mohammed ABUKWAIK" title="LinkedIn">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>
+</a>
 <script>
 (function () {
   var canvas = document.getElementById("sky");
@@ -174,23 +187,70 @@
   }
   if (!still) setTimeout(encrypt, 2500);
 
+  // ---- real visitors number (free counter service). Counts each browser once. ----
+  var visitors = null;
+  var COUNTER_KEY = "makgai_com_site_visits_k7x2q9";
+  function loadVisitors() {
+    var counted = false;
+    try { counted = localStorage.getItem("makgai_counted") === "1"; } catch (e) {}
+    var base = "https://countapi.mileshilliard.com/api/v1/";
+    function call(kind) {
+      var ctl = ("AbortController" in window) ? new AbortController() : null;
+      if (ctl) setTimeout(function () { ctl.abort(); }, 6000);
+      return fetch(base + kind + "/" + COUNTER_KEY, ctl ? { signal: ctl.signal } : {}).then(function (r) {
+        if (!r.ok) throw new Error("counter " + r.status);
+        return r.json();
+      });
+    }
+    var first = counted ? call("get").catch(function () { return call("hit"); }) : call("hit");
+    first.then(function (d) {
+      var n = parseInt(d && d.value, 10);           // only a plain number is ever shown
+      if (isFinite(n) && n >= 0) {
+        visitors = n;
+        if (!counted) { try { localStorage.setItem("makgai_counted", "1"); } catch (e) {} }
+      }
+    }).catch(function () { /* no counter, no visitors line: the page still works */ });
+  }
+  loadVisitors();
+
+  // ---- age of the MAKGAI idea, in days (the idea started on 20 Oct 2026) ----
+  function ageDays() {
+    var start = Date.UTC(2026, 9, 20);
+    return Math.max(0, Math.floor((Date.now() - start) / 86400000));
+  }
+
   // ---- small code bursts at random spots: a flash, then code builds up and fades ----
-  var bursts = [], nextBurst = 0.6;
+  var bursts = [], nextBurst = 0.6, burstCount = 0, specialIndex = 0;
   var codeBits = ["0x7F", "AI", "01101", "if(x){", "run();", "</>", "key=", "}", "10110", "load", "0xA9", "=>", "git", "{ }", "0101", "sync", "#!ai"];
+  var specials = ["name", "age", "visitors"];
+  function specialLines(kind) {
+    if (kind === "name") return ['MAKGAI.author =', '"Mohammed ABUKWAIK";'];
+    if (kind === "age") return ['MAKGAI.born = "2026-10-20";', "MAKGAI.age_days = " + ageDays() + ";"];
+    if (kind === "visitors" && visitors !== null) return ["visitors = " + visitors + ";", 'status = "online";'];
+    return null;
+  }
   function spawnBurst() {
-    var x, y, tries = 0;
+    burstCount++;
+    var lines = null;
+    if (burstCount % 4 === 0) {                       // every 4th burst is one of the special ones
+      lines = specialLines(specials[specialIndex % specials.length]); specialIndex++;
+    }
+    var special = lines !== null, x, y, tries = 0, room = special ? 215 : 120;
     do {
-      x = 30 + Math.random() * (width - 120); y = 30 + Math.random() * (height - 90); tries++;
-    } while (tries < 12 && Math.abs(x - width / 2) < width * 0.32 && Math.abs(y - height / 2) < 130);
-    var lines = [], count = 2 + Math.floor(Math.random() * 3);
-    for (var i = 0; i < count; i++) {
-      var line = "", parts = 2 + Math.floor(Math.random() * 2);
-      for (var j = 0; j < parts; j++) line += codeBits[Math.floor(Math.random() * codeBits.length)] + " ";
-      lines.push(line.trim());
+      x = 24 + Math.random() * Math.max(width - 24 - room, 10);
+      y = 30 + Math.random() * Math.max(height - 140, 10); tries++;
+    } while (tries < 14 && Math.abs(x + room / 3 - width / 2) < width * 0.32 && Math.abs(y - height / 2) < 170);
+    if (!special) {
+      lines = []; var count = 2 + Math.floor(Math.random() * 3);
+      for (var i = 0; i < count; i++) {
+        var line = "", parts = 2 + Math.floor(Math.random() * 2);
+        for (var j = 0; j < parts; j++) line += codeBits[Math.floor(Math.random() * codeBits.length)] + " ";
+        lines.push(line.trim());
+      }
     }
     var sparks = [];
     for (var k = 0; k < 9; k++) sparks.push({ a: Math.random() * 6.283, d: 14 + Math.random() * 22, g: randomGlyph() });
-    bursts.push({ x: x, y: y, age: 0, lines: lines, sparks: sparks });
+    bursts.push({ x: x, y: y, age: 0, lines: lines, sparks: sparks, special: special, life: special ? 5.2 : 3.4 });
   }
   function drawBursts(dt) {
     nextBurst -= dt;
@@ -199,7 +259,7 @@
     ctx.textBaseline = "top";
     for (var i = bursts.length - 1; i >= 0; i--) {
       var b = bursts[i]; b.age += dt;
-      if (b.age > 3.4) { bursts.splice(i, 1); continue; }
+      if (b.age > b.life) { bursts.splice(i, 1); continue; }
       if (b.age < 0.45) {                       // 1) a small flash with flying code characters
         var p = b.age / 0.45;
         ctx.fillStyle = "rgba(125,211,252," + (0.9 * (1 - p)).toFixed(2) + ")";
@@ -211,16 +271,139 @@
         }
       }
       if (b.age > 0.3) {                        // 2) the code builds up, letter by letter
-        var typed = Math.floor((b.age - 0.3) * 22), left = typed, fade = b.age > 2.6 ? 1 - (b.age - 2.6) / 0.8 : 1;
+        var fadeAt = b.life - 0.8;
+        var typed = Math.floor((b.age - 0.3) * 22), left = typed, fade = b.age > fadeAt ? 1 - (b.age - fadeAt) / 0.8 : 1;
         for (var l = 0; l < b.lines.length; l++) {
           var text = b.lines[l].substring(0, Math.max(left, 0)); left -= b.lines[l].length;
-          if (b.age > 2.6 && Math.random() < 0.25) text = text.replace(/./g, function (c) { return Math.random() < 0.2 ? randomGlyph() : c; });
-          ctx.fillStyle = "rgba(125,211,252," + (0.75 * Math.max(fade, 0)).toFixed(2) + ")";
+          if (b.age > fadeAt && Math.random() < 0.25) text = text.replace(/./g, function (c) { return Math.random() < 0.2 ? randomGlyph() : c; });
+          ctx.fillStyle = "rgba(125,211,252," + ((b.special ? 0.95 : 0.75) * Math.max(fade, 0)).toFixed(2) + ")";
           ctx.fillText(text, b.x - 4, b.y + 4 + l * 14);
         }
       }
     }
   }
+
+  // ---- homework line: an old Apple II "Monitor" hex dump (1987) that travels to the readable sentence (2026) and back ----
+  // same width as MAKGAI: it starts under the M and ends under the I. Same pixel letters, same green phosphor.
+  var HOMEWORK = "MAKGAI is doing its homework";
+  var YEAR_FROM = 1987, YEAR_TO = 2026;
+  var title = document.getElementById("title");
+  var homework = document.getElementById("homework");
+  var hwCanvas = document.getElementById("hwcanvas");
+  var hwCtx = hwCanvas.getContext("2d");
+  var hexLayer = document.createElement("canvas"), textLayer = document.createElement("canvas");
+  // our own tiny 5x7 pixel letters, "/" = next row
+  var PIX = {
+    "0": ".###./#...#/#..##/#.#.#/##..#/#...#/.###.", "1": "..#../.##../..#../..#../..#../..#../.###.",
+    "2": ".###./#...#/....#/...#./..#../.#.../#####", "3": ".###./#...#/....#/..##./....#/#...#/.###.",
+    "4": "...#./..##./.#.#./#..#./#####/...#./...#.", "5": "#####/#..../####./....#/....#/#...#/.###.",
+    "6": "..##./.#.../#..../####./#...#/#...#/.###.", "7": "#####/....#/...#./..#../.#.../.#.../.#...",
+    "8": ".###./#...#/#...#/.###./#...#/#...#/.###.", "9": ".###./#...#/#...#/.####/....#/...#./.##..",
+    "A": ".###./#...#/#...#/#####/#...#/#...#/#...#", "B": "####./#...#/#...#/####./#...#/#...#/####.",
+    "C": ".###./#...#/#..../#..../#..../#...#/.###.", "D": "####./#...#/#...#/#...#/#...#/#...#/####.",
+    "E": "#####/#..../#..../####./#..../#..../#####", "F": "#####/#..../#..../####./#..../#..../#....",
+    "-": "...../...../...../#####/...../...../.....",
+    "M": "#...#/##.##/#.#.#/#.#.#/#...#/#...#/#...#", "K": "#...#/#..#./#.#../##.../#.#../#..#./#...#",
+    "G": ".###./#...#/#..../#.###/#...#/#...#/.###.", "I": ".###./..#../..#../..#../..#../..#../.###.",
+    "s": "...../...../.####/#..../.###./....#/####.", "d": "....#/....#/.####/#...#/#...#/#...#/.####",
+    "o": "...../...../.###./#...#/#...#/#...#/.###.", "i": "..#../...../.##../..#../..#../..#../.###.",
+    "n": "...../...../####./#...#/#...#/#...#/#...#", "g": "...../.####/#...#/#...#/.####/....#/####.",
+    "t": ".#.../.#.../####./.#.../.#.../.#..#/..##.", "h": "#..../#..../####./#...#/#...#/#...#/#...#",
+    "m": "...../...../##.#./#.#.#/#.#.#/#...#/#...#", "e": "...../...../.###./#...#/#####/#..../.###.",
+    "w": "...../...../#...#/#...#/#.#.#/#.#.#/.#.#.", "r": "...../...../#.##./##..#/#..../#..../#....",
+    "k": "#..../#..../#..#./#.#../##.../#.#../#..#."
+  };
+  function paint(g, str, x0, y0, u) {
+    for (var ci = 0; ci < str.length; ci++) {
+      var glyph = PIX[str.charAt(ci)]; if (!glyph) continue;
+      var rows = glyph.split("/");
+      for (var r = 0; r < 7; r++) for (var c = 0; c < 5; c++) {
+        if (rows[r].charAt(c) === "#") g.fillRect(x0 + (ci * 7 + c) * u, y0 + r * u, u + 0.4, u + 0.4);
+      }
+    }
+  }
+  function glow(g, dpr, u) {
+    g.fillStyle = "rgba(70, 255, 120, 0.92)"; g.shadowColor = "rgba(60, 255, 110, 0.75)"; g.shadowBlur = Math.max(3, u * 2.4) * dpr;
+  }
+  function screenLines(g, w, top, h, u) {                       // faint screen lines, like an old monitor
+    g.save(); g.shadowBlur = 0; g.globalCompositeOperation = "destination-out"; g.fillStyle = "rgba(0,0,0,0.22)";
+    for (var y = top; y < top + h; y += u) g.fillRect(0, y + u * 0.62, w, u * 0.3);
+    g.restore();
+  }
+
+  var L = null, drawnKey = "", shown = { p: 0, year: YEAR_FROM };
+  function buildHomework() {
+    var rg = document.createRange(); rg.selectNodeContents(title);
+    var box = rg.getBoundingClientRect();
+    var visible = box.width - 0.12 * parseFloat(getComputedStyle(title).fontSize);   // the title has a little space after its last letter
+    if (visible < 40) return;
+    var perLine = visible < 420 ? 7 : 14, bytes = [], lines = [], i, maxChars = 0;
+    for (i = 0; i < HOMEWORK.length; i++) bytes.push(("0" + HOMEWORK.charCodeAt(i).toString(16)).slice(-2).toUpperCase());
+    for (i = 0; i < bytes.length; i += perLine) {
+      var addr = ("000" + (0x300 + i).toString(16)).slice(-4).toUpperCase();
+      var line = addr + "-  " + bytes.slice(i, i + perLine).join(" ");
+      lines.push(line); maxChars = Math.max(maxChars, line.length);
+    }
+    var hu = visible / (maxChars * 7 - 2);                        // pixel size of the hex dump
+    var ru = visible / (HOMEWORK.length * 7 - 2);                 // pixel size of the readable sentence (same total width)
+    var hexH = (lines.length * 9 - 2) * hu, textH = 7 * ru, blockH = Math.max(hexH, textH);
+    var pad = 10, gap = 8 * hu, yearH = 7 * hu;
+    var cssW = visible + 2 * pad, cssH = pad + blockH + gap + yearH + pad;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var cw = Math.round(cssW * dpr), ch = Math.round(cssH * dpr);
+    hwCanvas.width = hexLayer.width = textLayer.width = cw;
+    hwCanvas.height = hexLayer.height = textLayer.height = ch;
+    hwCanvas.style.width = cssW + "px"; hwCanvas.style.height = cssH + "px"; hwCanvas.style.margin = "-" + pad + "px";
+    var hexTop = pad + (blockH - hexH) / 2, textTop = pad + (blockH - textH) / 2;
+    var g = hexLayer.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); glow(g, dpr, hu);
+    for (var li = 0; li < lines.length; li++) paint(g, lines[li], pad, hexTop + li * 9 * hu, hu);
+    screenLines(g, cssW, hexTop, hexH, hu);
+    g = textLayer.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); glow(g, dpr, ru);
+    paint(g, HOMEWORK, pad, textTop, ru);
+    screenLines(g, cssW, textTop, textH, ru);
+    L = { cssW: cssW, cssH: cssH, pad: pad, visible: visible, hu: hu, yearX: pad + visible - (4 * 7 - 2) * hu, yearY: pad + blockH + gap, dpr: dpr };
+    homework.style.visibility = "visible";
+    drawnKey = ""; compose(shown.p, shown.year);
+  }
+
+  // p = how far the green scan line has travelled: left of it is 2026 (readable), right of it is 1987 (hex)
+  function compose(p, year) {
+    var g = hwCtx, x = L.pad + p * L.visible;
+    g.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); g.clearRect(0, 0, L.cssW, L.cssH);
+    if (p > 0) { g.save(); g.beginPath(); g.rect(0, 0, x, L.cssH); g.clip(); g.drawImage(textLayer, 0, 0, L.cssW, L.cssH); g.restore(); }
+    if (p < 1) { g.save(); g.beginPath(); g.rect(x, 0, L.cssW - x, L.cssH); g.clip(); g.drawImage(hexLayer, 0, 0, L.cssW, L.cssH); g.restore(); }
+    if (p > 0 && p < 1) {                                         // the travelling scan line
+      var band = g.createLinearGradient(x - 26, 0, x, 0);
+      band.addColorStop(0, "rgba(70,255,120,0)"); band.addColorStop(1, "rgba(70,255,120,0.18)");
+      g.fillStyle = band; g.fillRect(x - 26, L.pad * 0.4, 26, L.cssH - L.pad * 0.8);
+      g.fillStyle = "rgba(190,255,210,0.95)"; g.shadowColor = "rgba(60,255,110,0.9)"; g.shadowBlur = 10 * L.dpr;
+      g.fillRect(x - 1, L.pad * 0.4, 2, L.cssH - L.pad * 0.8);
+    }
+    glow(g, L.dpr, L.hu); g.fillStyle = "rgba(70, 255, 120, 0.8)";
+    paint(g, String(year), L.yearX, L.yearY, L.hu);               // the year counter: 1987 ... 2026
+    shown = { p: p, year: year }; drawnKey = p.toFixed(3) + "/" + year;
+  }
+
+  var HOLD_OLD = 4.0, GO = 2.2, HOLD_NEW = 4.4, BACK = 2.2, CYCLE = HOLD_OLD + GO + HOLD_NEW + BACK, t0 = null;
+  function ease(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function travel(now) {
+    if (t0 === null) t0 = now;
+    if (L) {
+      var t = ((now - t0) / 1000) % CYCLE, p;
+      if (t < HOLD_OLD) p = 0;
+      else if (t < HOLD_OLD + GO) p = ease((t - HOLD_OLD) / GO);
+      else if (t < HOLD_OLD + GO + HOLD_NEW) p = 1;
+      else p = 1 - ease((t - HOLD_OLD - GO - HOLD_NEW) / BACK);
+      if (p > 0.9995) p = 1; else if (p < 0.0005) p = 0;          // snap, so the scan line disappears completely at the ends
+      var year = Math.round(YEAR_FROM + (YEAR_TO - YEAR_FROM) * p);
+      if ((p.toFixed(3) + "/" + year) !== drawnKey) compose(p, year);
+    }
+    requestAnimationFrame(travel);
+  }
+  window.addEventListener("resize", buildHomework);
+  buildHomework();
+  if (!still) requestAnimationFrame(travel);
+
   resize();
   frame();
 })();
